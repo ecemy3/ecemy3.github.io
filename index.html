@@ -1297,6 +1297,34 @@
         return g;
       }
 
+      function gingerbread() {
+        const g = new T.Group();
+        const dough = M(0xb5652a, { roughness: .9 });
+        const icing = M(0xfdfdfd, { roughness: .5, emissive: 0xffffff, emissiveIntensity: .08 });
+        const flat = (m) => { m.scale.z = .45; return m; };
+        g.add(flat(sph(.46, dough, 0, 2.25, 0)));                       // head
+        const body = sph(.62, dough, 0, 1.2, 0); body.scale.set(.95, 1.15, .45); g.add(body);
+        const limb = (x, y, rz, len) => {
+          const l = new T.Mesh(new T.CylinderGeometry(.2, .22, len, 24), dough);
+          l.position.set(x, y, 0); l.rotation.z = rz; l.scale.z = .55; g.add(l);
+          const tip = sph(.2, dough, x + Math.sin(-rz) * len / 2, y + Math.cos(rz) * len / 2 * (y > 1 ? 1 : -1), 0); tip.scale.z = .55; g.add(tip);
+          // icing squiggle near the tip
+          const ic = new T.Mesh(new T.TorusGeometry(.12, .025, 8, 24, Math.PI), icing);
+          ic.position.copy(tip.position); ic.position.z = .12; ic.rotation.z = rz + (y > 1 ? 0 : Math.PI); g.add(ic);
+        };
+        limb(-.78, 1.55, -1.15, .8); limb(.78, 1.55, 1.15, .8);          // arms
+        limb(-.32, .42, -.25, .8); limb(.32, .42, .25, .8);              // legs
+        const coal = M(0x2a1608, { roughness: .4 });
+        g.add(sph(.055, coal, -.15, 2.33, .2), sph(.055, coal, .15, 2.33, .2));
+        const smile = new T.Mesh(new T.TorusGeometry(.17, .03, 8, 24, Math.PI), icing);
+        smile.rotation.z = Math.PI; smile.position.set(0, 2.18, .2); g.add(smile);
+        [[0xd7263d, 1.48], [0x1f7a4c, 1.22], [0x7c5cff, .96]].forEach(([c, y]) => g.add(sph(.075, M(c, { roughness: .4 }), 0, y, .29)));
+        const bow = M(0xd7263d, { roughness: .5 });
+        [-1, 1].forEach(sx => { const w = new T.Mesh(new T.ConeGeometry(.1, .22, 16), bow); w.rotation.z = sx * Math.PI / 2; w.position.set(sx * .12, 1.78, .26); g.add(w); });
+        g.add(sph(.05, bow, 0, 1.78, .28));
+        return g;
+      }
+
       function gift(c, rib, s) {
         const g = new T.Group();
         const b = new T.Mesh(new T.BoxGeometry(s, s * .8, s), M(c, { roughness: .6 })); b.position.y = s * .4; g.add(b);
@@ -1309,7 +1337,7 @@
       const actors = [];
       let place;
       if (kind === 'intro' || kind === 'side') {
-        const sm = snowman(); const tr = tree();
+        const sm = snowman(); const tr = kind === 'side' ? gingerbread() : tree();
         world.add(sm, tr); actors.push(sm, tr);
         place = (aspect) => {
           const x = kind === 'side' ? 3.15 * aspect * .87 : Math.max(2.6, Math.min(aspect * 2.35, 5.2));
