@@ -380,6 +380,18 @@
   @keyframes orb-talk { 0%,100% { transform: scale(1); } 30% { transform: scale(1.08); } 55% { transform: scale(.97); } 75% { transform: scale(1.05); } }
   @keyframes orb-wave { from { transform: scale(1); opacity: .8; } to { transform: scale(2.1); opacity: 0; } }
 
+  /* holiday theme (only active when <html class="xmas">) */
+  #snow { position: fixed; inset: 0; z-index: 101; pointer-events: none; }
+  #xmas-intro { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+  .xmas .intro-inner { position: relative; z-index: 1; }
+  .xmas #intro { background: radial-gradient(120% 80% at 50% 110%, #1b1540, var(--bg) 60%); }
+  .avatar-wrap { position: relative; flex-shrink: 0; }
+  .santa-hat { position: absolute; top: -40px; left: -22px; width: 118px; z-index: 3; transform: rotate(-16deg); filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); pointer-events: none; }
+  .xmas-scene { height: 300px; margin: -20px auto 18px; max-width: 760px; }
+  .xmas-scene canvas { width: 100%; height: 100%; display: block; }
+  .xmas-wish { margin-top: 36px !important; font-size: 15px; color: var(--fg) !important; }
+  @media (max-width: 760px) { .santa-hat { width: 88px; top: -30px; left: -16px; } .xmas-scene { height: 240px; } }
+
   /* booking modal */
   #booking { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
     display: grid; place-items: center; padding: 24px; opacity: 0; pointer-events: none; transition: opacity .25s; }
@@ -836,6 +848,15 @@
   <section id="speaking">
     <h2 class="sec-title reveal"><span class="slash">04</span>Speaking</h2>
     <div class="talks">
+      <div class="talk reveal">
+        <div class="talk-img"><img style="object-position:center 35%" src="img/talk-nisantasi.jpg" alt="İstanbul Nişantaşı University AI Hub workshop poster — Ecem Yalçın" loading="lazy"></div>
+        <div class="talk-body">
+          <div class="kicker">İSTANBUL NİŞANTAŞI UNIVERSITY · AI HUB · DEC 2026</div>
+          <h4>Bring Your Idea to the Web: AI-Powered Website Design Workshop</h4>
+          <p>Instructor — hands-on workshop on designing and shipping websites with AI, hosted by the NEW Software &amp; AI Club at the university's AI Hub.</p>
+          <span class="role-pill">Instructor · Workshop</span>
+        </div>
+      </div>
       <a class="talk reveal" href="https://github.com/ecemy3/Google-bwai" target="_blank" rel="noopener">
         <div class="talk-img"><img style="object-position:center 18%" src="img/talk-build-with-ai.jpg" alt="Build with AI Türkiye 2026 poster — Ecem Yalçın" loading="lazy"></div>
         <div class="talk-body">
@@ -1140,6 +1161,188 @@
   }));
   addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.case.open').forEach(c => { c.classList.remove('open'); document.body.style.overflow = ''; }); });
 
+  // ── Holiday theme: on automatically Dec 1 – Jan 10 (add ?xmas=1 / ?xmas=0 to force) ──
+  (function holiday() {
+    const q = new URLSearchParams(location.search).get('xmas');
+    const now = new Date(), m = now.getMonth(), d = now.getDate();
+    const season = q === '1' || (q !== '0' && (m === 11 || (m === 0 && d <= 10)));
+    if (!season) return;
+    document.documentElement.classList.add('xmas');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const small = innerWidth < 760;
+
+    // Santa hat on the avatar
+    const av = document.querySelector('.avatar');
+    if (av) {
+      const wrap = document.createElement('div'); wrap.className = 'avatar-wrap';
+      av.parentNode.insertBefore(wrap, av); wrap.appendChild(av);
+      wrap.insertAdjacentHTML('beforeend', '<svg class="santa-hat" viewBox="0 0 120 100" aria-hidden="true"><path d="M14 78 C 30 30, 70 6, 104 30 C 90 34, 84 46, 86 62 Z" fill="#d7263d"/><path d="M40 44 C 60 28, 84 24, 104 30" stroke="#ff6b7a" stroke-width="5" fill="none" opacity=".45"/><rect x="6" y="70" width="88" height="20" rx="10" fill="#f4f4f4"/><circle cx="106" cy="32" r="11" fill="#f4f4f4"/></svg>');
+    }
+
+    // Footer greeting + 3D scene slot
+    const footer = document.getElementById('contact');
+    if (footer) {
+      footer.insertAdjacentHTML('afterbegin', '<div class="xmas-scene"><canvas id="xmas-footer" aria-label="3D snowmen and a Christmas tree"></canvas></div>');
+      const copy = footer.querySelector('.copy');
+      if (copy) copy.insertAdjacentHTML('beforebegin', '<p class="xmas-wish">🎄 Happy holidays — see you in 2027 ✨</p>');
+    }
+    // Intro 3D slot
+    const intro = document.getElementById('intro');
+    let seenIntro = false; try { seenIntro = sessionStorage.getItem('introSeen') === '1'; } catch (e) {}
+    if (intro && !seenIntro) intro.insertAdjacentHTML('afterbegin', '<canvas id="xmas-intro" aria-hidden="true"></canvas>');
+
+    // ── Snowfall (2D canvas, above everything, click-through) ──
+    const sc = document.createElement('canvas'); sc.id = 'snow'; sc.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(sc);
+    const ctx = sc.getContext('2d');
+    let W, H, flakes = [];
+    const N = small ? 70 : 140;
+    function size() { const r = Math.min(devicePixelRatio, 2); W = sc.width = innerWidth * r; H = sc.height = innerHeight * r; sc.style.width = innerWidth + 'px'; sc.style.height = innerHeight + 'px'; }
+    size(); addEventListener('resize', size);
+    for (let i = 0; i < N; i++) flakes.push({ x: Math.random(), y: Math.random(), r: .6 + Math.random() * 2.4, s: .25 + Math.random() * .9, w: Math.random() * 6.28, o: .35 + Math.random() * .55 });
+    function snow() {
+      ctx.clearRect(0, 0, W, H);
+      const k = Math.min(devicePixelRatio, 2);
+      for (const f of flakes) {
+        f.y += f.s * 0.0011 * (reduce ? 0 : 1); f.w += 0.012; f.x += Math.sin(f.w) * 0.00035;
+        if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+        ctx.beginPath(); ctx.arc(f.x * W, f.y * H, f.r * k, 0, 6.283);
+        ctx.fillStyle = `rgba(255,255,255,${f.o})`; ctx.fill();
+      }
+      if (!reduce) requestAnimationFrame(snow);
+    }
+    snow();
+
+    // ── Real 3D snowmen & tree with three.js (loaded only in season) ──
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+    s.onload = () => {
+      const ic = document.getElementById('xmas-intro'); if (ic) scene3d(ic, 'intro');
+      const fc = document.getElementById('xmas-footer'); if (fc) scene3d(fc, 'footer');
+    };
+    document.head.appendChild(s);
+
+    function scene3d(canvas, kind) {
+      const T = THREE;
+      let renderer;
+      try { renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true }); } catch (e) { canvas.remove(); return; }
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      const scene = new T.Scene();
+      const cam = new T.PerspectiveCamera(32, 1, 0.1, 100);
+      scene.add(new T.HemisphereLight(0xffffff, 0x4b3a99, 0.75));
+      const sun = new T.DirectionalLight(0xffffff, 0.95); sun.position.set(4, 7, 6); scene.add(sun);
+      const rim = new T.PointLight(0x7c5cff, 1.2, 30); rim.position.set(-4, 3, -3); scene.add(rim);
+
+      const M = (c, o = {}) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: .85, metalness: 0 }, o));
+      const snowMat = M(0xf6f7fb, { roughness: .95 });
+      const sph = (r, mat, x, y, z) => { const m = new T.Mesh(new T.SphereGeometry(r, 40, 28), mat); m.position.set(x, y, z); return m; };
+      const twinkles = [];
+
+      function snowman(scarfColor = 0x7c5cff) {
+        const g = new T.Group();
+        g.add(sph(.72, snowMat, 0, .66, 0), sph(.52, snowMat, 0, 1.6, 0), sph(.37, snowMat, 0, 2.3, 0));
+        const coal = M(0x161616, { roughness: .5 });
+        g.add(sph(.045, coal, -.12, 2.38, .33), sph(.045, coal, .12, 2.38, .33));
+        [1.78, 1.58, 1.38].forEach(y => g.add(sph(.05, coal, 0, y, .5)));
+        const nose = new T.Mesh(new T.ConeGeometry(.06, .38, 20), M(0xff7a1a, { roughness: .6 }));
+        nose.rotation.x = Math.PI / 2; nose.position.set(0, 2.29, .52); g.add(nose);
+        const scarf = new T.Mesh(new T.TorusGeometry(.36, .085, 16, 40), M(scarfColor, { roughness: .7 }));
+        scarf.rotation.x = Math.PI / 2; scarf.position.y = 2.0; g.add(scarf);
+        const tail = new T.Mesh(new T.BoxGeometry(.16, .42, .07), M(scarfColor, { roughness: .7 }));
+        tail.position.set(.2, 1.82, .38); tail.rotation.z = .25; g.add(tail);
+        const hatMat = M(0x1b1b22, { roughness: .45 });
+        const brim = new T.Mesh(new T.CylinderGeometry(.42, .42, .05, 40), hatMat); brim.position.y = 2.6; g.add(brim);
+        const top = new T.Mesh(new T.CylinderGeometry(.26, .28, .42, 40), hatMat); top.position.y = 2.83; g.add(top);
+        const band = new T.Mesh(new T.CylinderGeometry(.285, .285, .08, 40), M(0xd7263d)); band.position.y = 2.68; g.add(band);
+        const armMat = M(0x5b3a1e);
+        [[-1, .5], [1, -.5]].forEach(([sx, rz]) => {
+          const arm = new T.Mesh(new T.CylinderGeometry(.025, .035, .9, 8), armMat);
+          arm.position.set(sx * .78, 1.72, 0); arm.rotation.z = sx * -1.05 + rz * .2; g.add(arm);
+        });
+        g.userData.wave = g.children[g.children.length - 1];
+        return g;
+      }
+
+      function tree() {
+        const g = new T.Group();
+        const green = M(0x0f6b3c, { roughness: .8 });
+        [[1.25, 1.3, .95], [1.0, 1.1, 1.65], [.72, .95, 2.3]].forEach(([r, h, y]) => {
+          const c = new T.Mesh(new T.ConeGeometry(r, h, 48), green); c.position.y = y; g.add(c);
+        });
+        const trunk = new T.Mesh(new T.CylinderGeometry(.16, .2, .45, 16), M(0x6b4226)); trunk.position.y = .22; g.add(trunk);
+        const star = new T.Mesh(new T.OctahedronGeometry(.2, 0), M(0xffd54a, { emissive: 0xffc400, emissiveIntensity: 1.2, metalness: .4, roughness: .3 }));
+        star.position.y = 2.95; g.add(star); g.userData.star = star;
+        const cols = [0x7c5cff, 0xd7263d, 0xffd54a, 0x5ec8ff, 0xf4f4f4];
+        const rings = [[1.12, .62, 9], [.9, 1.3, 8], [.62, 1.95, 6], [.36, 2.5, 4]];
+        let k = 0;
+        rings.forEach(([r, y, n]) => {
+          for (let i = 0; i < n; i++) {
+            const a = i / n * Math.PI * 2 + y;
+            const c = cols[k++ % cols.length];
+            const o = sph(.075, M(c, { emissive: c, emissiveIntensity: .35, metalness: .3, roughness: .35 }), Math.cos(a) * r, y, Math.sin(a) * r);
+            o.userData.phase = Math.random() * 6.28; twinkles.push(o); g.add(o);
+          }
+        });
+        return g;
+      }
+
+      function gift(c, rib, s) {
+        const g = new T.Group();
+        const b = new T.Mesh(new T.BoxGeometry(s, s * .8, s), M(c, { roughness: .6 })); b.position.y = s * .4; g.add(b);
+        const r1 = new T.Mesh(new T.BoxGeometry(s * 1.02, s * .82, s * .16), M(rib, { roughness: .5 })); r1.position.y = s * .4; g.add(r1);
+        const r2 = new T.Mesh(new T.BoxGeometry(s * .16, s * .82, s * 1.02), M(rib, { roughness: .5 })); r2.position.y = s * .4; g.add(r2);
+        return g;
+      }
+
+      const world = new T.Group(); scene.add(world);
+      const actors = [];
+      let place;
+      if (kind === 'intro') {
+        const sm = snowman(); const tr = tree();
+        world.add(sm, tr); actors.push(sm, tr);
+        place = (aspect) => {
+          const x = Math.max(2.6, Math.min(aspect * 2.35, 5.2));
+          const wide = aspect > 1.1;
+          tr.position.set(-x, wide ? -2.1 : -3.8, 0); sm.position.set(x, wide ? -2.1 : -3.8, 0);
+          const sc = wide ? .85 : .62; tr.scale.setScalar(sc); sm.scale.setScalar(sc);
+          cam.position.set(0, .6, 11); cam.lookAt(0, .2, 0);
+        };
+      } else {
+        const ground = new T.Mesh(new T.SphereGeometry(4.4, 48, 24), snowMat); ground.scale.set(1, .1, .5); ground.position.y = -.5; world.add(ground);
+        const tr = tree(); tr.position.set(-.6, 0, -.6); tr.scale.setScalar(1.05);
+        const s1 = snowman(0x7c5cff); s1.position.set(1.7, 0, .2); s1.rotation.y = -.35;
+        const s2 = snowman(0xd7263d); s2.position.set(-2.9, 0, .4); s2.scale.setScalar(.72); s2.rotation.y = .4;
+        const g1 = gift(0x7c5cff, 0xffd54a, .42); g1.position.set(.55, 0, .9); g1.rotation.y = .5;
+        const g2 = gift(0xd7263d, 0xf4f4f4, .32); g2.position.set(-1.55, 0, 1.0); g2.rotation.y = -.3;
+        const g3 = gift(0x1f7a4c, 0xd7263d, .26); g3.position.set(.95, 0, 1.35);
+        world.add(tr, s1, s2, g1, g2, g3); actors.push(s1, s2, tr);
+        place = (aspect) => { const z = canvas.clientWidth < 520 ? 14.5 : aspect < 1.4 ? 13 : 8.2; cam.position.set(0, 2.4, z); cam.lookAt(-.4, 1.25, 0); };
+      }
+
+      function resize() {
+        const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+        renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); place(cam.aspect); actors.forEach(a => { a.userData.baseY = a.position.y; });
+      }
+      new ResizeObserver(resize).observe(canvas); resize();
+
+      let visible = true;
+      new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(canvas);
+      const t0 = performance.now();
+      function frame(now) {
+        const t = (now - t0) / 1000;
+        actors.forEach((a, i) => {
+          if (a.userData.star) { a.rotation.y = t * .25; a.userData.star.rotation.y = t * 1.5; }
+          else { if (a.userData.baseY === undefined) a.userData.baseY = a.position.y; a.position.y = a.userData.baseY + Math.abs(Math.sin(t * 2 + i)) * .06; a.rotation.z = Math.sin(t * 1.4 + i) * .04; if (a.userData.wave) a.userData.wave.rotation.z = -.9 + Math.sin(t * 5 + i) * .35; }
+        });
+        twinkles.forEach(o => { o.material.emissiveIntensity = .25 + (Math.sin(t * 3 + o.userData.phase) + 1) * .45; });
+        if (kind === 'footer') world.rotation.y = Math.sin(t * .3) * .18;
+        renderer.render(scene, cam);
+      }
+      if (reduce) { frame(performance.now()); return; }
+      (function loop(now) { if (!document.body.contains(canvas)) return; if (visible) frame(now); requestAnimationFrame(loop); })(performance.now());
+    }
+  })();
+
   // intro: once per visit, click to skip
   const intro = document.getElementById('intro');
   let seen = false;
@@ -1160,7 +1363,7 @@
       setTimeout(startPage, 350);
       setTimeout(() => intro.classList.add('gone'), 1000);
     };
-    setTimeout(finish, 2600);
+    setTimeout(finish, document.documentElement.classList.contains('xmas') ? 3600 : 2600);
     intro.addEventListener('click', finish);
   }
 
